@@ -345,6 +345,4 @@ docker compose logs postgres --tail=50
 - Split larger frontend components into modules and extract repeated data-fetching behavior into hooks.
 - Introduce SQL summary aggregation for large datasets, monitoring, secure database backups and production privacy/security review before handling real health data.
 
-## Design reference
 
-The design was inspired by the principles described in [9 small UI rules that make a website feel expensive](https://www.youtube.com/shorts/cN0O9EqxzPo): ease-out motion, compact headings, comfortable measure, tabular numbers, layered shadows, external form labels, generous tap targets, visible focus, and reserved illustration space. The design is original and uses CSS depth rather than reproducing the reference's visual assets.
