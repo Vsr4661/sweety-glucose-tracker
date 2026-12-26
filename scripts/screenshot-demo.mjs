@@ -56,14 +56,25 @@ try {
   await page.getByRole("spinbutton").fill("155");
   await page.screenshot({
     path: "docs/screenshots/03-add-reading.png",
-    fullPage: true,
+    fullPage: false,
   });
   await page.getByRole("button", { name: "Save reading" }).click();
   await page.getByText("4 of 4 readings logged").waitFor();
+  await page.getByRole("button", { name: "Dismiss notification" }).click();
   await page.getByRole("button", { name: "Reports", exact: true }).click();
   await page.getByRole("heading", { name: "Month-to-date report" }).waitFor();
   await page.screenshot({
-    path: "docs/screenshots/04-monthly-report.png",
+    path: "docs/screenshots/04-month-to-date-report.png",
+    fullPage: true,
+  });
+  await page
+    .getByRole("button", { name: "Previous month", exact: true })
+    .click();
+  await page
+    .getByRole("heading", { name: "Monthly report", exact: true })
+    .waitFor();
+  await page.screenshot({
+    path: "docs/screenshots/06-previous-month-report.png",
     fullPage: true,
   });
   await page.getByRole("button", { name: "Daily", exact: true }).click();
@@ -90,6 +101,30 @@ try {
     path: "docs/screenshots/05-mobile.png",
     fullPage: false,
   });
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await page
+    .getByRole("button", { name: "Create account", exact: true })
+    .click();
+  await page
+    .getByRole("textbox", { name: "Name", exact: true })
+    .fill("New Patient");
+  await page
+    .getByRole("textbox", { name: "Email address" })
+    .fill("new@example.test");
+  await page.getByLabel("Password", { exact: true }).fill("test-password-123");
+  await page
+    .getByRole("button", { name: "Create account", exact: true })
+    .click();
+  await page.getByText("0 of 4 readings logged").waitFor();
+  await page
+    .getByRole("button", { name: "Add reading", exact: true })
+    .first()
+    .click();
+  await page.getByRole("button", { name: "Save reading" }).click();
+  await page
+    .getByRole("alert")
+    .filter({ hasText: "Please enter a glucose value." })
+    .waitFor();
   if (errors.length) throw new Error(errors.join("\n"));
   console.log(
     "Browser smoke test passed: login, add, report, edit, delete and responsive dashboard.",
