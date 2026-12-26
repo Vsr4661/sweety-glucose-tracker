@@ -1,8 +1,25 @@
-# Sweety • Blood Glucose Tracker
+# Sweety — Blood Glucose Tracker
 
-A small full-stack glucose journal built for the Kenpath Junior Full Stack Developer assignment. Sweety lets a patient record up to four glucose readings per day and review daily, month-to-date and previous-month reports.
+**A personal glucose journal with an accessible 3D-inspired interface.**
 
-![Sweety dashboard](docs/screenshots/02-dashboard.png)
+Sweety is a full-stack application built for the Kenpath Junior Full Stack Developer assignment. A patient can create an account, record up to four blood glucose readings per day, and review daily, month-to-date, and previous-month reports. Each account's data is private to that account.
+
+<p align="center">
+  <img src="docs/screenshots/02-dashboard.png" alt="Sweety dashboard showing the daily glucose average, four reading slots, summary metrics, and trend chart" width="900">
+</p>
+
+## Contents
+
+- [Highlights](#highlights)
+- [Technology stack](#technology-stack)
+- [Run locally](#run-locally-step-by-step)
+- [Environment variables](#environment-variables)
+- [API](#api)
+- [Tests](#tests)
+- [Screenshots](#screenshots)
+- [Project structure](#project-structure)
+- [Troubleshooting](#troubleshooting)
+- [Notes](#notes)
 
 ## Highlights
 
@@ -14,78 +31,171 @@ A small full-stack glucose journal built for the Kenpath Junior Full Stack Devel
 - Bonus: reading-history pagination, monthly line/area chart, Docker Compose for PostgreSQL.
 - Node unit/integration tests and automated Chromium browser smoke test with screenshots.
 
-## Quick start (local)
+## Technology stack
 
-Requirements: Node.js 22+, npm, PostgreSQL 16+ (or Docker Desktop).
+| Layer | Technology |
+|---|---|
+| Frontend | React, Vite, CSS, Lucide icons, Recharts |
+| API | Node.js, Express, JWT session cookie |
+| Database | PostgreSQL 16, node-postgres (`pg`) |
+| Security | bcrypt, parameterized SQL, HTTP-only cookies, server-side validation |
+| Tests | Node Test Runner, Supertest, PGlite, Playwright |
+| Local infrastructure | Docker Compose |
+
+## Run locally: step by step
+
+### 1. Install prerequisites
+
+- [Node.js](https://nodejs.org/) version **22.13 or later** (with npm)
+- [Git](https://git-scm.com/)
+- [Docker Desktop](https://www.docker.com/products/docker-desktop/) or an existing PostgreSQL 16+ server
+- A code editor such as VS Code
+
+On an Apple Silicon Mac, download the Apple Silicon edition of Docker Desktop. Open Docker Desktop and wait until the engine is running before continuing.
+
+Confirm the installations:
 
 ```bash
-npm ci
-cp .env.example .env
+node --version
+npm --version
+git --version
+docker compose version
+docker info
 ```
 
-Edit `.env` to configure the PostgreSQL connection and set a **unique, random JWT secret**. For example, generate one with `openssl rand -hex 32`. Never commit your `.env`.
+### 2. Clone and install dependencies
 
-### 1. Start PostgreSQL
+```bash
+git clone https://github.com/Vsr4661/sweety-glucose-tracker.git
+cd sweety-glucose-tracker
+npm ci
+```
+
+If you downloaded the source ZIP instead of cloning, extract it and open its `sweety` folder in your terminal. Run `npm ci` there.
+
+### 3. Create your local environment file
+
+```bash
+cp .env.example .env
+openssl rand -hex 32
+```
+
+Open `.env` and replace the example value of `JWT_SECRET` with the random string printed above. For the included Docker setup, the other values can remain unchanged:
+
+```dotenv
+DATABASE_URL=postgresql://sweety:sweety_dev@localhost:5432/sweety
+JWT_SECRET=<paste-your-generated-secret-here>
+PORT=4000
+APP_TIMEZONE=Asia/Kolkata
+COOKIE_SECURE=false
+```
+
+Do not commit `.env`. Only the example file belongs in the repository.
+
+### 4. Start PostgreSQL
 
 **Option A — Docker (recommended)**
 
 ```bash
-docker compose up -d
+docker compose up -d --wait
 docker compose ps
 ```
 
-The Compose service uses the database, username and local development password shown in `.env.example`. The database is available at port 5432.
+Wait for PostgreSQL to show a healthy status. It listens on local port `5432`.
 
 **Option B — existing local PostgreSQL**
 
-Create a database and user with your local PostgreSQL tools:
+Skip Docker. Create a PostgreSQL database and user with your local PostgreSQL administration tools:
 
 ```sql
 CREATE USER sweety WITH PASSWORD 'your-local-password';
 CREATE DATABASE sweety OWNER sweety;
 ```
 
-Set `DATABASE_URL` in `.env` to match your credentials (URL-encode special characters).
+Update `DATABASE_URL` in `.env` to match your local server and credentials (URL-encode special characters).
 
-### 2. Create the schema and demo data
+### 5. Create tables and seed the demo account
+
+From the project's root directory:
 
 ```bash
 npm run db:migrate
 npm run db:seed
 ```
 
-The seed script creates a demo account and sample readings from the current week plus the previous month. Running it again does not duplicate readings.
+Expected output includes `Database schema ready.` and the demo account details. The seed script creates synthetic readings from the current week and previous month; repeated runs do not duplicate readings.
 
-| Demo sign-in | Value |
-|---|---|
-| Email | demo@sweety.test |
-| Password | SweetyDemo123! |
-
-These are intentionally public **demo-only** credentials. Do not seed real health information or enable this account in a real deployment.
-
-### 3. Run both applications
+### 6. Start the API and frontend
 
 ```bash
 npm run dev
 ```
 
-Open **http://localhost:5173**. The frontend's development server proxies `/api` calls to the Express API (default port 4000).
+Keep this terminal running. Open a browser and visit:
 
-To run the applications in separate terminal windows:
+| Service | URL |
+|---|---|
+| React app | [http://localhost:5173](http://localhost:5173) |
+| Express API health check | [http://localhost:4000/api/health](http://localhost:4000/api/health) |
+
+The health check should return `{"status":"ok"}`. Vite proxies `/api` to Express, so you do not need to configure cross-origin requests.
+
+### 7. Sign in and explore
+
+| Demo sign-in | Value |
+|---|---|
+| Email | `demo@sweety.test` |
+| Password | `SweetyDemo123!` |
+
+Use **Demo login** on the sign-in page, or create a new account to see the empty state. Add a reading through the dashboard, edit/delete it from history, and change the report date to explore the three report ranges.
+
+These are intentionally public **demo-only** credentials. Do not seed real health information or enable this account in a real deployment.
+
+### First-time setup: all commands together (macOS / Linux)
+
+Use this only for a fresh installation, from the project root folder. Start Docker Desktop first.
+
+```bash
+npm ci &&
+cp .env.example .env &&
+node --input-type=module -e "import {readFileSync,writeFileSync} from 'node:fs'; import {randomBytes} from 'node:crypto'; const data=readFileSync('.env','utf8'); writeFileSync('.env',data.replace(/^JWT_SECRET=.*$/m,'JWT_SECRET='+randomBytes(32).toString('hex')));" &&
+docker compose up -d --wait &&
+npm run db:migrate &&
+npm run db:seed &&
+npm run dev
+```
+
+### Restart the app later
+
+```bash
+docker compose up -d --wait
+npm run dev
+```
+
+Press **Ctrl+C** to stop the app. Run `docker compose stop` to pause PostgreSQL while preserving saved data. You do not need to reinstall or reseed on every restart.
+
+### Run frontend and API separately (optional)
+
+In terminal 1:
 
 ```bash
 npm run server
+```
+
+In terminal 2:
+
+```bash
 npm run client
 ```
 
-For a production-style build locally:
+### Production-style build
 
 ```bash
 npm run build
 npm start
 ```
 
-Open **http://localhost:4000**; Express serves the built React app and API together. Set `COOKIE_SECURE=true` when serving with HTTPS.
+Open [http://localhost:4000](http://localhost:4000). Express serves the built React application and API together. Set `COOKIE_SECURE=true` when serving with HTTPS.
 
 ## Environment variables
 
@@ -137,6 +247,8 @@ For example, selecting October 15, 2026 yields October 15, October 1–15 and Se
 npm test
 ```
 
+**Verification:** 11 automated backend tests, browser smoke testing for authentication and CRUD, and a successful production build. The PostgreSQL 16.16 server, migration, repeatable seed, and API/Vite proxy were also checked independently.
+
 Tests use PGlite, an embedded PostgreSQL-compatible WASM build, to run the actual schema and SQL against a fresh database without needing Docker. They cover:
 
 - bcrypt password hashing, login/logout and unauthorized requests
@@ -157,12 +269,33 @@ It runs the built React application against an isolated seeded test database, ve
 
 ## Screenshots
 
-- [Sign in](docs/screenshots/01-login.png)
-- [Dashboard](docs/screenshots/02-dashboard.png)
-- [Add reading](docs/screenshots/03-add-reading.png)
-- [Month-to-date report](docs/screenshots/04-month-to-date-report.png)
-- [Mobile dashboard](docs/screenshots/05-mobile.png)
-- [Previous-month report](docs/screenshots/06-previous-month-report.png)
+These screenshots were captured from the working application with synthetic demo data.
+
+### Dashboard
+
+<p align="center">
+  <img src="docs/screenshots/02-dashboard.png" alt="Desktop overview with the 3D glucose meter and daily readings" width="900">
+</p>
+
+### Sign-in and add reading
+
+| Sign-in screen | Add reading |
+|---|---|
+| <img src="docs/screenshots/01-login.png" alt="Sign-in page and demo access" width="440"> | <img src="docs/screenshots/03-add-reading.png" alt="Glucose reading form with date, slot and value" width="440"> |
+
+### Month-to-date and previous-month reports
+
+| Month-to-date | Previous month |
+|---|---|
+| <img src="docs/screenshots/04-month-to-date-report.png" alt="Month-to-date report with daily glucose trend" width="440"> | <img src="docs/screenshots/06-previous-month-report.png" alt="Report for the previous calendar month" width="440"> |
+
+### Responsive mobile dashboard
+
+<p align="center">
+  <img src="docs/screenshots/05-mobile.png" alt="Sweety dashboard optimized for a mobile screen" width="290">
+</p>
+
+All original screenshots are in [docs/screenshots/](docs/screenshots/).
 
 ## Project structure
 
@@ -175,6 +308,25 @@ scripts/                Browser smoke test and screenshot generator
 docs/screenshots/       Actual app screenshots generated from synthetic data
 docker-compose.yml      Local PostgreSQL container
 .env.example            Environment template
+```
+
+## Troubleshooting
+
+| Issue | What to check |
+|---|---|
+| `docker: command not found` | Install Docker Desktop and open it. Confirm `docker compose version`. |
+| Cannot connect to database / `ECONNREFUSED` | Run `docker compose up -d --wait` and `docker compose ps`. Verify `DATABASE_URL`. |
+| Missing tables or login fails on demo account | Run `npm run db:migrate`, then `npm run db:seed`. |
+| Invalid JWT secret | Ensure `JWT_SECRET` in `.env` is at least 32 characters. |
+| Port 5432 already in use | Stop the conflicting local PostgreSQL service, or change the host port in Compose and in `DATABASE_URL`. |
+| Port 4000 already in use | Set a free `PORT` in `.env`, then restart API and frontend. |
+| Frontend cannot reach the API | Confirm both processes are running and check the API health URL. |
+| `bcrypt` or Vite install-script error | Use the recommended Node LTS version; confirm npm completed `npm ci` successfully before starting the app. |
+
+If the database is unhealthy, inspect its logs:
+
+```bash
+docker compose logs postgres --tail=50
 ```
 
 ## Notes
