@@ -1,8 +1,6 @@
 import bcrypt from "bcrypt";
 import { today, reportRanges } from "./domain.js";
-export async function seedDemo(db) {
-  const email = "demo@sweety.test",
-    password = "SweetyDemo123!";
+export async function seedDemo(db, { email = "demo@sweety.test", password = "SweetyDemo123!" } = {}) {
   const hash = await bcrypt.hash(password, 12);
   const { rows } = await db.query(
     "INSERT INTO users(name,email,password_hash) VALUES($1,$2,$3) ON CONFLICT(email) DO UPDATE SET password_hash=EXCLUDED.password_hash RETURNING id",
@@ -23,6 +21,7 @@ export async function seedDemo(db) {
       monthly.end,
     ]),
   ];
+  const params = [], placeholders = [];
   for (const [i, day] of days.entries()) {
     const values = [
       98 + ((i * 7) % 18),
@@ -37,11 +36,14 @@ export async function seedDemo(db) {
       "dinner",
     ].entries()) {
       if (i === 0 && j === 3) continue;
-      await db.query(
-        "INSERT INTO readings(user_id,date,slot,value) VALUES($1,$2,$3,$4) ON CONFLICT(user_id,date,slot) DO NOTHING",
-        [id, day, slot, values[j]],
-      );
+      const n = params.length;
+      params.push(id, day, slot, values[j]);
+      placeholders.push(`($${n + 1},$${n + 2},$${n + 3},$${n + 4})`);
     }
   }
-  return { email, password };
+  await db.query(
+    "INSERT INTO readings(user_id,date,slot,value) VALUES " + placeholders.join(",") + " ON CONFLICT(user_id,date,slot) DO NOTHING",
+    params,
+  );
+  return { id, email, password };
 }

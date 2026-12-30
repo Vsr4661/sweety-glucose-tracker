@@ -197,6 +197,18 @@ npm start
 
 Open [http://localhost:4000](http://localhost:4000). Express serves the built React application and API together. Set `COOKIE_SECURE=true` when serving with HTTPS.
 
+## Deploying on Vercel
+
+The repository includes Vercel configuration for the React/Vite client and an Express serverless API. Use a dedicated PostgreSQL database (for example Neon), never a database used by another project.
+
+1. Import this repository in Vercel. The build command and output directory are configured in `vercel.json`.
+2. Connect the dedicated Postgres database and provide `DATABASE_URL` and a random `JWT_SECRET` (at least 32 characters) as secret environment variables.
+3. Set `VITE_PUBLIC_DEMO=true` for the browser build. The Vercel API always uses isolated synthetic demo sessions and secure HTTPS cookies.
+4. Apply `db/schema.sql` to the database (`npm run db:migrate` with the production database URL supplied securely). Do not commit credentials.
+5. Deploy and verify `/api/health` and the Demo login, reports and reading-management flow.
+
+The public demo automatically creates per-visitor sample accounts, disables registration, and expires demo sessions after 24 hours. Abandoned demo records are cleaned during subsequent demo sign-ins. Never enter real medical data on the public site. Local development retains the original registration and login flow.
+
 ## Environment variables
 
 | Variable | Purpose |

@@ -4,3 +4,7 @@ client/dist/
 coverage/
 .DS_Store
 *.log
+
+.vercel/
+.env.local
+.env.*.local

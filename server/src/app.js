@@ -1,6 +1,8 @@
 import express from "express";
 import bcrypt from "bcrypt";
 import jwt from "jsonwebtoken";
+import { randomUUID } from "node:crypto";
+import { seedDemo } from "./demo-data.js";
 import {
   HttpError,
   SLOTS,
@@ -20,6 +22,7 @@ export function createApp(db, options = {}) {
   if (!secret || secret.length < 32)
     throw new Error("JWT_SECRET must be at least 32 characters.");
   const currentDate = options.today || today;
+  const publicDemo = options.publicDemo ?? process.env.PUBLIC_DEMO === "true";
   const app = express();
   app.disable("x-powered-by");
   app.use(express.json({ limit: "16kb" }));
@@ -28,12 +31,12 @@ export function createApp(db, options = {}) {
     sameSite: "strict",
     secure: options.secure ?? process.env.COOKIE_SECURE === "true",
     path: "/",
-    maxAge: 7 * 24 * 60 * 60 * 1000,
+    maxAge: (publicDemo ? 1 : 7) * 24 * 60 * 60 * 1000,
   };
   const session = (res, user) => {
     const token = jwt.sign({ sub: String(user.id) }, secret, {
       algorithm: "HS256",
-      expiresIn: "7d",
+      expiresIn: publicDemo ? "1d" : "7d",
     });
     res
       .cookie(cookieName, token, cookieOptions)
@@ -63,8 +66,12 @@ export function createApp(db, options = {}) {
     req.user = rows[0];
     next();
   }
-  app.get("/api/health", (req, res) => res.json({ status: "ok" }));
+  app.get("/api/health", async (req, res) => {
+    await db.query("SELECT 1");
+    res.json({ status: "ok" });
+  });
   app.post("/api/auth/register", async (req, res) => {
+    if (publicDemo) throw new HttpError(403, "This public portfolio demo uses synthetic accounts only. Select Demo login.");
     const { name, email, password } = req.body || {};
     if (typeof name !== "string" || !name.trim() || name.trim().length > 100)
       throw new HttpError(400, "Please enter a name (up to 100 characters).");
@@ -105,6 +112,15 @@ export function createApp(db, options = {}) {
       Buffer.byteLength(password) > 72
     )
       throw new HttpError(400, "Please enter your email and password.");
+    if (publicDemo) {
+      if (email.trim().toLowerCase() !== "demo@sweety.test" || password !== "SweetyDemo123!") {
+        throw new HttpError(401, "Use Demo login to try the public portfolio demo.");
+      }
+      // Each visitor gets a new synthetic account, never the shared demo user.
+      await db.query("DELETE FROM users WHERE email LIKE 'demo-%@sweety.test' AND created_at < now() - interval '1 day'");
+      const demo = await seedDemo(db, { email: "demo-" + randomUUID() + "@sweety.test", password: randomUUID() });
+      return session(res, { id: demo.id, name: "Alex Morgan", email: demo.email });
+    }
     const { rows } = await db.query("SELECT * FROM users WHERE email=$1", [
       email.trim().toLowerCase(),
     ]);

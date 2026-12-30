@@ -42,6 +42,7 @@ import "@fontsource-variable/manrope";
 import "@fontsource-variable/dm-sans";
 import "./styles.css";
 
+const publicDemo = import.meta.env.VITE_PUBLIC_DEMO === "true";
 const slots = [
   {
     id: "morning",
@@ -173,7 +174,8 @@ function Auth({ onLogin }) {
               ? "Start your personal glucose journal."
               : "Sign in to continue to your glucose journal."}
           </p>
-          <form onSubmit={submit}>
+          {publicDemo && <p className="demo-box" role="note">Portfolio demonstration only. Use sample data, not real health information. Your demo session is temporary and separate from other visitors.</p>}
+          {!publicDemo && <form onSubmit={submit}>
             {signup && (
               <label>
                 Name
@@ -222,8 +224,8 @@ function Auth({ onLogin }) {
               {busy ? "Please wait…" : signup ? "Create account" : "Sign in"}
               <ArrowRight size={18} />
             </button>
-          </form>
-          <p className="auth-switch">
+          </form>}
+          {!publicDemo && <p className="auth-switch">
             {signup ? "Already have an account?" : "New to Sweety?"}{" "}
             <button
               className="text-button"
@@ -234,7 +236,7 @@ function Auth({ onLogin }) {
             >
               {signup ? "Sign in" : "Create account"}
             </button>
-          </p>
+          </p>}
           <div className="demo-box">
             <p>
               <strong>Try the demo</strong>
@@ -1195,7 +1197,10 @@ function App() {
       </div>
     );
   return session ? (
-    <Dashboard session={session} onLogout={logout} />
+    <>
+      {publicDemo && <div role="note" style={{textAlign:"center",padding:"8px 12px",background:"#e2f2e6",color:"#144d36",fontSize:"13px"}}>Demo only · Synthetic readings · Do not enter real health data</div>}
+      <Dashboard session={session} onLogout={logout} />
+    </>
   ) : (
     <>
       <Auth onLogin={setSession} />
